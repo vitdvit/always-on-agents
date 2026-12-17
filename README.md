@@ -9,3 +9,6 @@
 | [Lab-3](lab-3/) | Xray: віддалена пам'ять | без балів |
 | [Lab-4](lab-4/) | abox, AX і AX Studio | **1 бал, потрібна для сертифіката** |
 | [Lab-5](lab-5/) | Демо й Temporal workflow | **1 бал, потрібна для сертифіката** |
+
+Середовище: [abox](https://github.com/den-vasyliev/abox/tree/feat/temporal-demo) (KinD, Kubernetes 1.37) на власній ВМ.
+Модель: Gemini замість Claude. Ключі вводяться через [`set-keys.sh`](set-keys.sh) і живуть лише в Secrets кластера.

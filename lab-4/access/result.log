@@ -1,0 +1,17 @@
+== MCP агента-актора
+info xray 12 tools mcp server connected 
+info k8s 15 tools mcp server connected 
+info gh 27 tools mcp server connected 
+== egress
+task.ax.io/egress-probe created
+task.ax.io/egress-probe resumed
+xray MCP initialize -> HTTP 200 {"jsonrpc":"2.0","id":1,"result":{"protocolVersion":"2025-03-26","capabilities":{"tools":{"listChanged":true}}
+GitHub /user -> HTTP 200 {   "login": "vitdvit",   "id": 42498709,   "node_id": "MDQ6VXNlcjQyNDk4NzA5",   "avatar_url": "https://avatar
+Gemini models -> HTTP 200 {   "models": [     {       "name": "models/gemini-2.5-flash-preview-tts",       "version": "gemini-2.5-flash-
+Kubernetes API без токена -> HTTP 200 {   "major": "1",   "minor": "37",   "emulationMajor": "1",   "emulationMinor": "37",   "minCompatibilityMajor
+example.com (не дозволено) -> HTTP 000 
+ключі в оточенні: 0
+task.ax.io/egress-probe deleted
+alwayson   51m   True   Helm upgrade succeeded for release alwayson/alwayson.v9 with chart alwayson@0.14.5
+NAMESPACE   LAST SEEN   TYPE      REASON          OBJECT                 MESSAGE
+alwayson    12m         Warning   UpgradeFailed   helmrelease/alwayson   Helm upgrade failed for release alwayson/alwayson with chart alwayson@0.14.5: failed early due to stalled resources: [Deployment/alwayson/alwayson status: 'Failed']...

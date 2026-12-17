@@ -1,0 +1,14 @@
+02:52:07
+{'issue_id': 'iss-3', 'service': 'demo-web', 'severity': 'warning', 'status': 'open', 'closed_at': None, 'resolution': None, 'close_reason': None}
+kubectl -n default set image deployment/demo-web nginx=nginx:1.27
+deployment.apps/demo-web image updated
+Waiting for deployment "demo-web" rollout to finish: 1 old replicas are pending termination...
+Waiting for deployment "demo-web" rollout to finish: 1 old replicas are pending termination...
+Waiting for deployment "demo-web" rollout to finish: 1 old replicas are pending termination...
+deployment "demo-web" successfully rolled out
+02:52:11
+{'issue_id': 'iss-3', 'service': 'demo-web', 'severity': 'warning', 'status': 'closed', 'closed_at': '2026-12-17T02:52:11Z', 'resolution': None, 'close_reason': None}
+Ready=True Error=False 
+kubectl delete -f alwayson/demo/demo-web.yaml --ignore-not-found
+deployment.apps "demo-web" deleted from default namespace
+application.app.k8s.io "demo-web" deleted from default namespace

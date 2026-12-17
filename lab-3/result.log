@@ -1,0 +1,26 @@
+admin tools: ['agent_create', 'agent_delete', 'agent_grant', 'agent_list', 'agent_revoke_grant', 'agent_rotate', 'agent_set_ttl', 'tenant_create', 'tenant_delete', 'tenant_list', 'tenant_set_flush_dir']
+tenant_create lab-a: { "created": { "key": "lab-a", "created_at": "2026-12-17T03:07:15.046705926Z" }, "endpoint": "/mcp/t/lab-a" }
+agent_create lab-a: { "agent": "lab-a", "expires": "2027-03-17T03:07:15Z", "note": "shown once; X-Ray keeps only its hash", "token": "xat_***" }
+agent_grant lab-a: { "agent": "lab-a", "granted": "lab-a" }
+tenant_create lab-b: { "created": { "key": "lab-b", "created_at": "2026-12-17T03:07:15.08482226Z" }, "endpoint": "/mcp/t/lab-b" }
+agent_create lab-b: { "agent": "lab-b", "expires": "2027-03-17T03:07:15Z", "note": "shown once; X-Ray keeps only its hash", "token": "xat_***" }
+agent_grant lab-b: { "agent": "lab-b", "granted": "lab-b" }
+
+agent tools: ['forget', 'get_graph_impact', 'get_graph_node', 'get_graph_risk', 'get_graph_stats', 'get_skill', 'list_skills', 'recall', 'remember', 'search_graph', 'search_graph_docs', 'update_code_graph']
+remember {"attrs": {"description": "A note: facets as key=value,key=value; about=<handle> ties it to a record", "type": "string"}, "description": {"description": "A memory: one line saying what it is for; it becomes the hook in MEMORY.md (required for a memory)", "type": "string"}, "name": {"description": "A memory: a short file-style name, letters digits . _ - only, e.g. no-co-authored-by. The same project and name replaces the memory.", "type": "string"}, "project": {"description": "A memory: the project it belongs to, Claude Code's project directory name, e.g. -Users-name-code-repo. Omit with name for a free note.", "type": "string"}, "text": {"description": "The memory or note itself, in Markdown", "type": "string"}, "title": {"description": "The link text in MEMORY.md for a memory; the short name of a note", "type": "string"}, "ttl": {"description": "A note: how long it lives, 7d by default,
+recall {"limit": {"description": "Max notes to return (default 5, max 20)", "type": "number"}, "query": {"description": "Optional: what to look for among the notes, in plain words. Notes are ranked by it. Omit for the newest notes first.", "type": "string"}}
+forget {"name": {"description": "A memory's name", "type": "string"}, "project": {"description": "A memory's project", "type": "string"}, "qn": {"description": "A free note's qualified name, as remember returned it", "type": "string"}}
+
+== remember у lab-a
+remember: { "at": "2026-12-17T03:07:16Z", "expires": "2026-12-24T03:07:16Z", "map": "mem.lab-a", "note": "read it back with recall (map mem.lab-a); forget qn=\u003cqn\u003e removes it early", "notes": 1, "qn": "mem.lab-a//memory/20261217T030716.575Z-image-tag-typo.md::20261217T030716.575Z-image-tag-typo" }
+
+== recall
+lab-a recall: { "count": 1, "map": "mem.lab-a", "note": "newest first unless a query ranked them; forget qn=\u003cqn\u003e removes one. These are conversation notes — what people said — not the record. Facts about a named person, service or thing live in the map that holds them: search that map and add these notes on top, saying which is which.", "notes": [ { "at": "2026-12-17T03:07:16.575Z", "expires": "2026-12-24T03:07:16.575Z",
+lab-b recall: { "count": 0, "map": "mem.lab-b", "note": "no notes map \"mem.lab-b\" on this server yet (map \"mem.lab-b\" is not registered); the first remember creates it. These are conversation notes — what people said — not the record. Facts about a named person, service or thing live in the map that holds them: search that map and add these notes on top, saying which is which.", "notes": [], "query": "why does the image not pu
+
+== чужий простір: токен lab-b на /mcp/t/lab-a
+відмовлено, HTTP 401
+
+== forget
+forget: { "map": "mem.lab-a", "notes": 0, "qn": "mem.lab-a//memory/20261217T030716.575Z-image-tag-typo.md::20261217T030716.575Z-image-tag-typo" }
+recall після forget: { "count": 0, "map": "mem.lab-a", "note": "no note in \"mem.lab-a\" matches \"why does the image not pull\"; recall with no query lists the newest notes. These are conversation notes — what people said — not the record. Facts about a named person, service or thing live in the map that holds them: search that map and add these notes on top, saying which is which.", "notes": [], "query": "why does the image not pull" }

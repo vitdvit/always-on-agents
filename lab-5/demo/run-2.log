@@ -1,0 +1,91 @@
+helmrelease.helm.toolkit.fluxcd.io/alwayson patched
+helmrelease.helm.toolkit.fluxcd.io/alwayson condition met
+deployment "alwayson" successfully rolled out
+02:48:11
+TOOL  get_issues {"service": ["demo-web"]}
+TOOL  get_services {"name": "demo-web"}
+TOOL  get_events {"service": "demo-web"}
+TOOL  start_rca {"namespace": "default", "object": "Pod/demo-web-6768749f44-lll76", "subject": "demo-web pods failing with ImagePullBackOff (failed to pull nginx:no-such-tag)"}
+
+TEXT: Started Root Cause Analysis for **demo-web** (`default/Pod/demo-web-6768749f44-lll76`).
+
+* **Investigation ID:** `rca-auto-default-pod-demo-web-6768749f44-lll76`
+* **Initial Hypothesis:** The deployment `demo-web` is configured with a non-existent container image tag (`nginx:no-such-tag`), causing pod `ImagePullBackOff`.
+* **Correlated Issue:** `iss-3` (Severity: warning, Blast radius: 0.6)
+* **Observed Events:**
+  * `Failed` / `ErrImagePull` / `ImagePullBackOff` on `demo-web-6768749f44-lll76` (15 events, last seen 2026-12-17 02:47:46 UTC)
+  * Manifest/tag lookup error: `docker.io/library/nginx:no-such-tag: not found`
+
+The spot report will follow. Use `get_investigation` with ID `rca-auto-default-pod-demo-web-6768749f44-lll76` to check progress.
+02:48:55
+ao-rca-947bb97bcd          default    Running     ao-rca-947bb97bcd          31s
+ao-reflection-55de7d4061   default    Suspended   ao-reflection-55de7d4061   6m
+  Running  ao-rca-947bb97bcd-1                             SpotWorkflow        30 seconds ago
+  Running  rca-auto-default-pod-demo-web-6768749f44-lll76  RCAWorkflow         32 seconds ago
+  Failed   ao-reflection-55de7d4061-1                      SpotWorkflow        6 minutes ago 
+02:49:15
+ao-rca-947bb97bcd          default    Running     ao-rca-947bb97bcd          52s
+ao-reflection-55de7d4061   default    Suspended   ao-reflection-55de7d4061   6m
+  Running  ao-rca-947bb97bcd-1                             SpotWorkflow        51 seconds ago
+  Running  rca-auto-default-pod-demo-web-6768749f44-lll76  RCAWorkflow         52 seconds ago
+  Failed   ao-reflection-55de7d4061-1                      SpotWorkflow        6 minutes ago 
+02:49:35
+ao-rca-947bb97bcd          default    Running     ao-rca-947bb97bcd          1m
+ao-reflection-55de7d4061   default    Suspended   ao-reflection-55de7d4061   7m
+  Running    rca-auto-default-pod-demo-web-6768749f44-lll76  RCAWorkflow         1 minute ago  
+  Completed  ao-rca-947bb97bcd-1                             SpotWorkflow        1 minute ago  
+  Failed     ao-reflection-55de7d4061-1                      SpotWorkflow        7 minutes ago 
+02:49:56
+ao-rca-947bb97bcd          default    Suspended   ao-rca-947bb97bcd          1m
+ao-reflection-55de7d4061   default    Suspended   ao-reflection-55de7d4061   7m
+  Completed  rca-auto-default-pod-demo-web-6768749f44-lll76  RCAWorkflow         1 minute ago  
+  Completed  ao-rca-947bb97bcd-1                             SpotWorkflow        1 minute ago  
+  Failed     ao-reflection-55de7d4061-1                      SpotWorkflow        7 minutes ago 
+02:50:16
+ao-rca-947bb97bcd          default    Suspended   ao-rca-947bb97bcd          1m
+ao-reflection-55de7d4061   default    Suspended   ao-reflection-55de7d4061   7m
+  Completed  rca-auto-default-pod-demo-web-6768749f44-lll76  RCAWorkflow         1 minute ago  
+  Completed  ao-rca-947bb97bcd-1                             SpotWorkflow        1 minute ago  
+  Failed     ao-reflection-55de7d4061-1                      SpotWorkflow        7 minutes ago 
+02:50:36
+ao-rca-947bb97bcd          default    Suspended   ao-rca-947bb97bcd          2m
+ao-reflection-55de7d4061   default    Suspended   ao-reflection-55de7d4061   8m
+  Completed  rca-auto-default-pod-demo-web-6768749f44-lll76  RCAWorkflow         2 minutes ago 
+  Completed  ao-rca-947bb97bcd-1                             SpotWorkflow        2 minutes ago 
+  Failed     ao-reflection-55de7d4061-1                      SpotWorkflow        8 minutes ago 
+02:50:56
+ao-rca-947bb97bcd          default    Suspended   ao-rca-947bb97bcd          2m
+ao-reflection-55de7d4061   default    Suspended   ao-reflection-55de7d4061   8m
+  Completed  rca-auto-default-pod-demo-web-6768749f44-lll76  RCAWorkflow         2 minutes ago 
+  Completed  ao-rca-947bb97bcd-1                             SpotWorkflow        2 minutes ago 
+  Failed     ao-reflection-55de7d4061-1                      SpotWorkflow        8 minutes ago 
+02:51:16
+ao-rca-947bb97bcd          default    Suspended   ao-rca-947bb97bcd          2m
+ao-reflection-55de7d4061   default    Suspended   ao-reflection-55de7d4061   8m
+  Completed  rca-auto-default-pod-demo-web-6768749f44-lll76  RCAWorkflow         2 minutes ago 
+  Completed  ao-rca-947bb97bcd-1                             SpotWorkflow        2 minutes ago 
+  Failed     ao-reflection-55de7d4061-1                      SpotWorkflow        8 minutes ago 
+02:51:36
+ao-rca-947bb97bcd          default    Suspended   ao-rca-947bb97bcd          3m
+ao-reflection-55de7d4061   default    Suspended   ao-reflection-55de7d4061   9m
+  Completed  rca-auto-default-pod-demo-web-6768749f44-lll76  RCAWorkflow         3 minutes ago 
+  Completed  ao-rca-947bb97bcd-1                             SpotWorkflow        3 minutes ago 
+  Failed     ao-reflection-55de7d4061-1                      SpotWorkflow        9 minutes ago 
+TOOL  recall_memory {"query": "demo-web investigation root cause"}
+TOOL  read_room {"limit": 20, "room": "rca"}
+TOOL  get_issues {"service": ["demo-web"], "status": ["any"]}
+TOOL  get_investigation {"id": "rca-auto-default-pod-demo-web-6768749f44-lll76"}
+
+TEXT: The investigation for **demo-web** (investigation ID `rca-auto-default-pod-demo-web-6768749f44-lll76`) found the following:
+
+### **Root Cause**
+The `demo-web` deployment is configured with a non-existent container image tag (`nginx:no-such-tag`), preventing the container runtime from pulling the image.
+
+### **Evidence**
+* **Investigation report:** Pods are failing to start due to `ImagePullBackOff`.
+* **Issue `iss-3` / Pod `default/demo-web-6768749f44-lll76`:** Warning events show container runtime errors resolving the image:
+  * `Failed to pull image "nginx:no-such-tag": rpc error: code = NotFound desc = failed to pull and unpack image "docker.io/library/nginx:no-such-tag": docker.io/library/nginx:no-such-tag: not found`
+  * Repeated `ErrImagePull` and `ImagePullBackOff` events.
+
+### **Fix**
+Update the container image in the `demo-web` deployment manifest to a valid, existing image tag (for example, `nginx:latest` or `nginx:alpine`).

@@ -1,0 +1,273 @@
+diff --git a/internal/durable/durable_test.go b/internal/durable/durable_test.go
+index 0be900e..7a7c7bb 100644
+--- a/internal/durable/durable_test.go
++++ b/internal/durable/durable_test.go
+@@ -316,9 +316,9 @@ func TestJudgeReadsTheControllersStatus(t *testing.T) {
+ }
+ 
+ func TestToolSchemasBuild(t *testing.T) {
+-	require.Len(t, (&Leader{}).Tools(nil).Specs(), 6)
++	require.Len(t, (&Leader{}).Tools(nil).Specs(), 7)
+ 	withRooms := (&Leader{o: Options{MatrixURL: "http://matrix"}}).Tools(nil)
+-	require.Len(t, withRooms.Specs(), 8, "the rooms are tools where there is a messenger")
++	require.Len(t, withRooms.Specs(), 9, "the rooms are tools where there is a messenger")
+ 	_, err := (&Leader{}).Tools(nil).Call(context.Background(), "start_rca", map[string]any{"subject": "x"})
+ 	require.ErrorIs(t, err, ErrNotReady)
+ }
+diff --git a/internal/durable/leader.go b/internal/durable/leader.go
+index 0d3d5a3..854435e 100644
+--- a/internal/durable/leader.go
++++ b/internal/durable/leader.go
+@@ -55,7 +55,7 @@ func (a *LeaderActivities) running(ctx context.Context) string {
+ 		return "(unknown)\n"
+ 	}
+ 	res, err := a.client.ListWorkflow(ctx, &workflowservice.ListWorkflowExecutionsRequest{
+-		Query: "ExecutionStatus='Running' AND (WorkflowType='RCAWorkflow' OR WorkflowType='WatchWorkflow')", PageSize: 20,
++		Query: "ExecutionStatus='Running' AND (WorkflowType='RCAWorkflow' OR WorkflowType='WatchWorkflow' OR WorkflowType='ScheduledTaskWorkflow')", PageSize: 20,
+ 	})
+ 	if err != nil {
+ 		return "(unknown: " + truncate(err.Error(), 200) + ")\n"
+@@ -306,6 +306,7 @@ func StartLeader(ctx context.Context, o Options, deps LeaderDeps) *Leader {
+ 		w.RegisterWorkflow(ReasoningWorkflow)
+ 		w.RegisterWorkflow(LoopWorkflow)
+ 		w.RegisterWorkflow(WatchWorkflow)
++		w.RegisterWorkflow(ScheduledTaskWorkflow)
+ 		w.RegisterWorkflow(RSIWorkflow)
+ 		w.RegisterWorkflow(RuleWorkflow)
+ 		w.RegisterActivity(activities)
+diff --git a/internal/durable/schedule.go b/internal/durable/schedule.go
+new file mode 100644
+index 0000000..335502c
+--- /dev/null
++++ b/internal/durable/schedule.go
+@@ -0,0 +1,121 @@
++package durable
++
++import (
++	"context"
++	"errors"
++	"fmt"
++	"strings"
++	"time"
++
++	enumspb "go.temporal.io/api/enums/v1"
++	"go.temporal.io/sdk/client"
++	"go.temporal.io/sdk/workflow"
++)
++
++// KindScheduled is work asked for now and due later ("a cluster report in 5 minutes").
++const KindScheduled = "scheduled"
++
++const (
++	// scheduleLead is how long before the due time the spot starts: long enough
++	// to look at the cluster, short enough for the answer to be fresh.
++	scheduleLead   = time.Minute
++	minScheduleIn  = time.Minute
++	maxScheduleIn  = 24 * time.Hour
++	scheduleMargin = time.Hour // for a late spot, on top of the wait
++)
++
++// ScheduleRequest is one task the leader gives itself for later.
++type ScheduleRequest struct {
++	Task     string
++	In       time.Duration
++	Model    string
++	MaxSteps int
++}
++
++// ScheduledTaskWorkflow waits on a durable timer, has a spot do the task just
++// before it is due, and reports at the due time. Nothing is looked up at the
++// time of asking, so the report never holds old data.
++func ScheduledTaskWorkflow(ctx workflow.Context, req ScheduleRequest) (Report, error) {
++	asked := workflow.Now(ctx)
++	due := asked.Add(req.In)
++	st := Status{State: "scheduled, due " + stamp(due)}
++	var a *spot
++	if err := workflow.SetQueryHandler(ctx, QueryStatus, func() (Status, error) {
++		s := st
++		if a != nil {
++			s.Steps = a.steps
++		}
++		return s, nil
++	}); err != nil {
++		return Report{}, err
++	}
++	remember(ctx, KindScheduled, req.Task, fmt.Sprintf("Task for alwayson, asked at %s, due %s: %s", stamp(asked), stamp(due), req.Task))
++
++	if err := sleepUntil(ctx, due.Add(-scheduleLead)); err != nil {
++		return Report{}, err
++	}
++	st.State = "working"
++	fail := func(err error) (Report, error) {
++		st.State = "failed: " + errText(err)
++		if ctx.Err() == nil {
++			tellTeam(ctx, "The task due "+stamp(due)+" failed: "+truncate(errText(err), 500))
++		}
++		return Report{}, err
++	}
++	a, err := startSpot(ctx, KindScheduled)
++	if err != nil {
++		return fail(err)
++	}
++	st.Agent = a.name
++	defer a.stop(ctx)
++	res, err := a.run(ctx, SpotInput{Kind: KindScheduled, Model: req.Model, MaxCalls: req.MaxSteps,
++		Goal: req.Task + "\nThis is due now. Read the current state of the cluster with your tools; do not answer from memory. " +
++			"Say at what time you looked."}, nil)
++	if err != nil {
++		return fail(err)
++	}
++	if err := sleepUntil(ctx, due); err != nil {
++		return Report{}, err
++	}
++	st.State, st.Report = "done", res.Text
++	tellTeam(ctx, fmt.Sprintf("Asked at %s, due %s: %s", stamp(asked), stamp(due), truncate(res.Text, 1500)))
++	remember(ctx, KindScheduled, req.Task, fmt.Sprintf("Done at %s: %s", stamp(workflow.Now(ctx)), res.Text))
++	return Report{Kind: KindScheduled, Agent: a.name, Text: res.Text, Steps: a.steps}, nil
++}
++
++func sleepUntil(ctx workflow.Context, t time.Time) error {
++	if d := t.Sub(workflow.Now(ctx)); d > 0 {
++		return workflow.Sleep(ctx, d)
++	}
++	return nil
++}
++
++func stamp(t time.Time) string { return t.UTC().Format("15:04:05 UTC") }
++
++// Schedule gives the leader a task for later and returns its workflow id and due time.
++func (l *Leader) Schedule(ctx context.Context, req ScheduleRequest) (string, time.Time, error) {
++	req.Task = strings.TrimSpace(req.Task)
++	if req.Task == "" {
++		return "", time.Time{}, errors.New("task is required")
++	}
++	if req.In < minScheduleIn || req.In > maxScheduleIn {
++		return "", time.Time{}, fmt.Errorf("in_minutes must be from %d to %d", int(minScheduleIn.Minutes()), int(maxScheduleIn.Minutes()))
++	}
++	c, err := l.conn()
++	if err != nil {
++		return "", time.Time{}, err
++	}
++	req.Model, req.MaxSteps = l.o.Model, l.o.MaxSteps
++	due := time.Now().Add(req.In)
++	run, err := c.ExecuteWorkflow(ctx, client.StartWorkflowOptions{
++		// The same task for the same minute is one job.
++		ID:                       KindScheduled + "-" + due.UTC().Format("0102-1504") + "-" + shortHash(strings.ToLower(req.Task)),
++		WorkflowIDConflictPolicy: enumspb.WORKFLOW_ID_CONFLICT_POLICY_USE_EXISTING,
++		TaskQueue:                LeaderQueue,
++		WorkflowExecutionTimeout: req.In + scheduleMargin,
++	}, ScheduledTaskWorkflow, req)
++	if err != nil {
++		return "", time.Time{}, err
++	}
++	return run.GetID(), due, nil
++}
+diff --git a/internal/durable/schedule_test.go b/internal/durable/schedule_test.go
+new file mode 100644
+index 0000000..7a40017
+--- /dev/null
++++ b/internal/durable/schedule_test.go
+@@ -0,0 +1,55 @@
++package durable
++
++import (
++	"context"
++	"strings"
++	"testing"
++	"time"
++
++	"github.com/stretchr/testify/mock"
++	"github.com/stretchr/testify/require"
++)
++
++func TestAScheduledTaskLooksJustBeforeItIsDueAndReportsOnTime(t *testing.T) {
++	e := env(t, text("All 3 nodes are Ready."))
++	start := time.Date(2026, 12, 17, 3, 0, 0, 0, time.UTC)
++	e.SetStartTime(start)
++	var spawned, told time.Duration
++	var said string
++	var notes []string
++	e.OnActivity(leaderActs.Spawn, mock.Anything, mock.Anything).Return(func(context.Context, string) error {
++		if spawned == 0 {
++			spawned = e.Now().Sub(start)
++		}
++		return nil
++	})
++	e.OnActivity(leaderActs.Remove, mock.Anything, mock.Anything).Return(nil)
++	e.OnActivity(leaderActs.OpenRoom, mock.Anything, mock.Anything, mock.Anything).Return("!team", nil)
++	e.OnActivity(leaderActs.AgentRules, mock.Anything, mock.Anything).Return("", nil)
++	e.OnActivity(leaderActs.Post, mock.Anything, mock.Anything, mock.Anything, mock.Anything).Return(func(_ context.Context, _, _, body string) error {
++		told, said = e.Now().Sub(start), body
++		return nil
++	})
++	e.OnActivity(leaderActs.Remember, mock.Anything, mock.Anything, mock.Anything, mock.Anything, mock.Anything).Return(func(_ context.Context, _, _, _, body string) error {
++		notes = append(notes, body)
++		return nil
++	})
++	e.RegisterWorkflow(ScheduledTaskWorkflow)
++	e.ExecuteWorkflow(ScheduledTaskWorkflow, ScheduleRequest{Task: "cluster report", In: 5 * time.Minute, Model: fake, MaxSteps: 4})
++	require.NoError(t, e.GetWorkflowError())
++	require.Equal(t, 4*time.Minute, spawned.Round(time.Second), "the spot must start a minute before the task is due")
++	require.GreaterOrEqual(t, told, 5*time.Minute, "the report must not come early")
++	require.Less(t, told, 5*time.Minute+10*time.Second)
++	require.Contains(t, said, "All 3 nodes are Ready.")
++	require.Len(t, notes, 2)
++	require.True(t, strings.Contains(notes[0], "due 03:05:00 UTC"), notes[0])
++}
++
++func TestScheduleRefusesWhatItCannotKeep(t *testing.T) {
++	l := &Leader{}
++	for _, r := range []ScheduleRequest{{In: 5 * time.Minute}, {Task: "x"}, {Task: "x", In: 48 * time.Hour}} {
++		_, _, err := l.Schedule(context.Background(), r)
++		require.Error(t, err)
++		require.NotErrorIs(t, err, ErrNotReady)
++	}
++}
+diff --git a/internal/durable/tools.go b/internal/durable/tools.go
+index eb4a97d..44de440 100644
+--- a/internal/durable/tools.go
++++ b/internal/durable/tools.go
+@@ -27,6 +27,11 @@ type watchArgs struct {
+ 	EveryMinutes int    `json:"every_minutes,omitempty" jsonschema:"minutes between checks"`
+ }
+ 
++type scheduleArgs struct {
++	Task      string `json:"task" jsonschema:"what to do at that time, complete in itself"`
++	InMinutes int    `json:"in_minutes" jsonschema:"minutes from now, 1 to 1440"`
++}
++
+ type noArgs struct{}
+ 
+ // The on-demand tools, for the chat, voice and MCP clients.
+@@ -37,6 +42,7 @@ const (
+ 	toolReasonNow = "run_reasoning"
+ 	toolSelfCheck = "run_self_check"
+ 	toolRules     = "list_learned_rules"
++	toolSchedule  = "schedule_task"
+ )
+ 
+ // leaderTools adds the leader's tools to another runner's.
+@@ -70,7 +76,8 @@ func (r leaderTools) Specs() []mcpserver.ToolSpec {
+ 	}
+ 	return append(out,
+ 		mcpserver.ToolSpec{Name: toolStartRCA, Description: "Start a root cause analysis by a spot. Returns its id and first hypothesis; the full report comes later.", InputSchema: schema[rcaArgs]()},
+-		mcpserver.ToolSpec{Name: toolGetRun, Description: "Where an investigation or watch is: state, hypothesis, report, checks.", InputSchema: schema[idArgs]()},
++		mcpserver.ToolSpec{Name: toolGetRun, Description: "Where an investigation, watch or scheduled task is: state, hypothesis, report, checks.", InputSchema: schema[idArgs]()},
++		mcpserver.ToolSpec{Name: toolSchedule, Description: "Do a task later, once: use it for every request with a time, like \"cluster report in 5 minutes\". A spot looks at the cluster just before it is due and the answer goes to the team room. Do not look anything up now and do not say it is scheduled unless this tool returned an id.", InputSchema: schema[scheduleArgs]()},
+ 		mcpserver.ToolSpec{Name: toolWatch, Description: "Stop a watch or change how often it checks.", InputSchema: schema[watchArgs]()},
+ 		mcpserver.ToolSpec{Name: toolReasonNow, Description: "Run the routine reasoning pass now.", InputSchema: schema[noArgs]()},
+ 		mcpserver.ToolSpec{Name: toolSelfCheck, Description: "Run a self-correction pass now: judge earlier rules and look for a new failure.", InputSchema: schema[noArgs]()},
+@@ -111,6 +118,13 @@ func (r leaderTools) Call(ctx context.Context, name string, args map[string]any)
+ 			return nil, err
+ 		}
+ 		return map[string]any{"state": st.State, "agent": st.Agent, "hypothesis": st.Hypothesis, "report": st.Report, "watch": st.Watch, "checks": st.Checks}, nil
++	case toolSchedule:
++		minutes, _ := args["in_minutes"].(float64)
++		id, due, err := r.l.Schedule(ctx, ScheduleRequest{Task: str("task"), In: time.Duration(minutes) * time.Minute})
++		if err != nil {
++			return nil, err
++		}
++		return map[string]any{"id": id, "due": stamp(due)}, nil
+ 	case toolWatch:
+ 		minutes, _ := args["every_minutes"].(float64)
+ 		if err := r.l.ControlWatch(ctx, str("id"), WatchControl{Stop: flag("stop"), Every: time.Duration(minutes) * time.Minute}); err != nil {

@@ -1,0 +1,41 @@
+helmrelease.helm.toolkit.fluxcd.io/alwayson condition met
+gateway.ax.io/alwayson-agent configured
+configmap/alwayson-agent-task patched
+deployment.apps/alwayson restarted
+Waiting for deployment "alwayson" rollout to finish: 0 out of 1 new replicas have been updated...
+Waiting for deployment "alwayson" rollout to finish: 0 out of 1 new replicas have been updated...
+Waiting for deployment "alwayson" rollout to finish: 0 out of 1 new replicas have been updated...
+Waiting for deployment "alwayson" rollout to finish: 0 of 1 updated replicas are available...
+deployment "alwayson" successfully rolled out
+02:43:48
+deployment.apps/demo-web created
+application.app.k8s.io/demo-web created
+iss-8 demo-web warning open
+iss-6 alwayson warning open
+iss-5 alwayson warning open
+iss-4 alwayson warning open
+iss-7 ate-controller warning open
+iss-3 ate-controller warning open
+iss-1 ate-controller warning open
+iss-2 alwayson warning open
+02:44:48
+
+ERROR: model cap reached, resets at 2026-12-17T03:00:00Z
+02:45:08
+ao-reflection-55de7d4061   default    Suspended   ao-reflection-55de7d4061   2m
+02:45:28
+ao-reflection-55de7d4061   default    Suspended   ao-reflection-55de7d4061   2m
+02:45:48
+ao-reflection-55de7d4061   default    Suspended   ao-reflection-55de7d4061   3m
+02:46:08
+ao-reflection-55de7d4061   default    Suspended   ao-reflection-55de7d4061   3m
+02:46:28
+ao-reflection-55de7d4061   default    Suspended   ao-reflection-55de7d4061   3m
+02:46:48
+ao-reflection-55de7d4061   default    Suspended   ao-reflection-55de7d4061   4m
+  Status           WorkflowId                 Type           StartTime   
+  Running  alwayson-rsi-loop           RSIWorkflow         51 minutes ago
+  Running  alwayson-reasoning-loop     LoopWorkflow        51 minutes ago
+  Running  alwayson-reflection-loop    LoopWorkflow        51 minutes ago
+  Failed   reflection-1217-024233      ReflectionWorkflow  4 minutes ago 
+  Failed   ao-reflection-55de7d4061-1  SpotWorkflow        4 minutes ago 
