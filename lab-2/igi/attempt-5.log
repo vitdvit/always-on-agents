@@ -1,0 +1,40 @@
+helmrelease.helm.toolkit.fluxcd.io/alwayson patched
+deployment "alwayson" successfully rolled out
+deployment.apps/ate-controller image updated
+Thu Dec 17 04:33:37 EET 2026
+TOOL  gh_list_releases {"owner": "kagent-dev", "repo": "substrate"}
+TOOL  gh_list_tags {"owner": "kagent-dev", "repo": "substrate"}
+TOOL  gh_get_latest_release {"owner": "kagent-dev", "repo": "substrate"}
+TOOL  gh_get_file_contents {"owner": "kagent-dev", "path": "docs/dev/releasing.md", "repo": "substrate"}
+
+TEXT: ### 1. Tag & Release Check: Does `v1.0.1a` Exist?
+**No, `v1.0.1a` does not exist** as either a git tag or a release in `kagent-dev/substrate`. 
+
+The release tooling (`docs/dev/releasing.md`) enforces strict semantic versioning (`vX.Y.Z` or `vX.Y.Z-PRERELEASE`) and rejects malformed versions such as `v1.0.1a`.
+
+---
+
+### 2. Latest Stable (Non Pre-release) Version
+The latest stable version is **`v1.0.1`**.
+
+**GitHub Evidence:**
+- **Latest Release Endpoint (`gh_get_latest_release`):** Returns release **`v1.0.1`** (ID: `437944331`, published on `2026-11-08T00:49:11Z`, tag: `v1.0.1`, `prerelease: false`).
+- **Release History (`gh_list_releases` / `gh_list_tags`):**
+  - Releases in the `1.1` branch (`v1.1.0-alpha1`, `v1.1.0-alpha2`, `v1.1.0-rc.1` through `v1.1.0-rc.5`) are pre-release / release candidate builds.
+  - The stable `1.0` branch contains tags `v1.0.0` and `v1.0.1`.
+
+---
+
+### 3. Correct Image
+The pull failure was caused by a typo appending `a` to the version tag. The correct image for the `ate-controller` Deployment is:
+
+```
+ghcr.io/kagent-dev/substrate/atecontroller:v1.0.1
+```
+Thu Dec 17 04:33:58 EET 2026
+=== виправлення агента
+deployment.apps/ate-controller image updated
+Waiting for deployment "ate-controller" rollout to finish: 1 old replicas are pending termination...
+deployment "ate-controller" successfully rolled out
+ate-controller-65df88bcd4-qzghz            0/1     Terminating   0          65s
+ate-controller-88d8cf4b9-bdg2z             1/1     Running       0          41m

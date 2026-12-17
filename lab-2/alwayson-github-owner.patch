@@ -1,0 +1,146 @@
+diff --git a/cmd/alwayson/main.go b/cmd/alwayson/main.go
+index 9403ceb..5dc56ff 100644
+--- a/cmd/alwayson/main.go
++++ b/cmd/alwayson/main.go
+@@ -145,7 +145,7 @@ func run() error {
+ 		return durable.RunSpot(ctx, durableOpts, durable.SpotConfig{
+ 			Matrix:  messenger,
+ 			Servers: cfg.MCPClientSpecs(), Allow: allow,
+-			AllowOwners: []string{"triageagent-dev"}, KubeContext: cluster.Context,
++			AllowOwners: cfg.GitHubOwners(), KubeContext: cluster.Context,
+ 		})
+ 	}
+ 
+@@ -298,7 +298,7 @@ func run() error {
+ 	}
+ 	tools := mcpserver.NewGateway(mcpserver.NewInternal(sources, log), mcpMgr, mcpserver.GatewayOptions{
+ 		AllowTools:  cfg.AllowToolsFor(),
+-		AllowOwners: []string{"triageagent-dev"},
++		AllowOwners: cfg.GitHubOwners(),
+ 		KubeContext: cluster.Context,
+ 		Log:         log,
+ 	})
+@@ -399,7 +399,7 @@ func learned(ctx context.Context, agent string) string { return leaderRef.Load()
+ // newEngine is the chat of the web UI and of the team room, on --chat-model
+ // (needs --gemini), with its system prompt from x-ray memory.
+ func newEngine(ctx context.Context, cfg config.Config, log zerolog.Logger, gem *gemini.Client, xr *xray.Client, tools mcpserver.ToolRunner) *chat.Engine {
+-	engine := &chat.Engine{Model: cfg.ChatModel, Tools: tools, Log: log, Rules: learned}
++	engine := &chat.Engine{Model: cfg.ChatModel, Tools: tools, MaxTurns: cfg.ChatMaxTurns, Log: log, Rules: learned}
+ 	if xr != nil {
+ 		engine.Memory = xr
+ 		loader := &prompt.Loader{Mem: xr, Key: cfg.ChatPromptKey, TTL: cfg.ReflectionPromptTTL, Log: log}
+diff --git a/docs/flags.md b/docs/flags.md
+index b709105..41082e3 100644
+--- a/docs/flags.md
++++ b/docs/flags.md
+@@ -15,6 +15,7 @@ Environment variables used by some flags (set them in the shell, never in the re
+ | `--chat-model` | `gemini-3-flash-preview` | Gemini model for the UI chat (Models.GenerateContent with tool calling). Default gemini-3-flash-preview (Gemini 3 Flash). |
+ | `--chat-prompt-key` | `chat-system-prompt` | Name of the chat/voice system prompt in x-ray memory: type=prompt, memory_key=prompt:<key> in --xray-memory-map. Default chat-system-prompt. If missing, a short built-in prompt is used. |
+ | `--chat-prompt-seed` | (empty) | Local file that is the chat system prompt. On every start it is saved into x-ray memory under --chat-prompt-key, replacing the stored note when the text changed (unchanged text is skipped). Example: docs/chat-system-prompt.md. |
++| `--chat-max-turns` | `8` | Model turns one chat request may take before it fails with "no answer after N model turns" (default 8). |
+ | `--chat-timeout` | `2m0s` | Timeout for one chat model turn (default 2m). A whole chat request gets twice that. |
+ | `--context` | (empty) | Kubeconfig context to use. Defaults to the current-context. |
+ | `--daily-cost-limit` | (empty) | Estimated USD cap across all models per calendar day. 0 (default) means unlimited. Clearly an estimate, not a billed amount. |
+@@ -36,6 +37,7 @@ Environment variables used by some flags (set them in the shell, never in the re
+ | `--log-format` | `console` | Log format: json or console. |
+ | `--log-level` | `info` | Log level: trace, debug, info, warn, or error. |
+ | `--master` | (empty) | Optional Kubernetes API server URL, overriding the value in the selected context. |
++| `--github-allow-owner` | (empty) | GitHub org or user the GitHub MCP tools may read, repeatable. Replaces the default, triageagent-dev. |
+ | `--mcp-allow-tools` | (empty) | Limit which tools of an upstream MCP server chat, voice and reflection may use, repeatable. Format server=tool,tool,prefix_* (names as the server reports them, * wildcards allowed, bare * means all). A server without this flag exposes all its tools. |
+ | `--mcp-header` | (empty) | Extra HTTP header for an upstream MCP server, repeatable. Format name:Key=Value. A bearer token can also come from MCP_<NAME>_TOKEN. |
+ | `--mcp-listen` | (empty) | Listen address for the alwayson MCP server (Streamable HTTP at /mcp). Empty (default) disables it. Example: :8090. |
+diff --git a/internal/config/config.go b/internal/config/config.go
+index 1d51481..60346e7 100644
+--- a/internal/config/config.go
++++ b/internal/config/config.go
+@@ -34,6 +34,7 @@ type Config struct {
+ 	MCPServers          []MCPServer
+ 	MCPHeaders          []MCPHeader
+ 	MCPAllowTools       []MCPToolAllow
++	GitHubAllowOwners   []string
+ 	MCPListen           string
+ 	EventsBuffer        int
+ 	XRayServer          string
+@@ -72,6 +73,7 @@ type Config struct {
+ 	UI             bool
+ 	ChatModel      string
+ 	ChatTimeout    time.Duration
++	ChatMaxTurns   int
+ 	ChatPromptKey  string
+ 	ChatPromptSeed string
+ 	VoiceModel     string
+@@ -136,6 +138,7 @@ func Default() Config {
+ 		UI:            true,
+ 		ChatModel:     "gemini-3-flash-preview",
+ 		ChatTimeout:   2 * time.Minute,
++		ChatMaxTurns:  8,
+ 		ChatPromptKey: "chat-system-prompt",
+ 
+ 		UsageFlushInterval: time.Minute,
+@@ -189,6 +192,8 @@ func (c *Config) AddFlags(fs *flag.FlagSet) {
+ 		"Upstream MCP server to call, repeatable. Format name=url (Streamable HTTP) or name=cmd:command args (stdio). A URL with an empty path gets /mcp appended.")
+ 	fs.Var((*mcpHeaderList)(&c.MCPHeaders), "mcp-header",
+ 		"Extra HTTP header for an upstream MCP server, repeatable. Format name:Key=Value. A bearer token can also come from MCP_<NAME>_TOKEN.")
++	fs.Var((*stringList)(&c.GitHubAllowOwners), "github-allow-owner",
++		"GitHub org or user the GitHub MCP tools may read, repeatable. Replaces the default, triageagent-dev.")
+ 	fs.Var((*mcpToolAllowList)(&c.MCPAllowTools), "mcp-allow-tools",
+ 		"Limit which tools of an upstream MCP server chat, voice and reflection may use, repeatable. Format server=tool,tool,prefix_* (names as the server reports them, * wildcards allowed, bare * means all). A server without this flag exposes all its tools.")
+ 	fs.StringVar(&c.MCPListen, "mcp-listen", c.MCPListen,
+@@ -265,6 +270,8 @@ func (c *Config) AddFlags(fs *flag.FlagSet) {
+ 		"Gemini model for the UI chat (Models.GenerateContent with tool calling). Default gemini-3-flash-preview (Gemini 3 Flash).")
+ 	fs.DurationVar(&c.ChatTimeout, "chat-timeout", c.ChatTimeout,
+ 		"Timeout for one chat model turn (default 2m). A whole chat request gets twice that.")
++	fs.IntVar(&c.ChatMaxTurns, "chat-max-turns", c.ChatMaxTurns,
++		"Model turns one chat request may take before it fails with \"no answer after N model turns\" (default 8).")
+ 	fs.StringVar(&c.ChatPromptKey, "chat-prompt-key", c.ChatPromptKey,
+ 		"Name of the chat/voice system prompt in x-ray memory: type=prompt, memory_key=prompt:<key> in --xray-memory-map. Default chat-system-prompt. If missing, a short built-in prompt is used.")
+ 	fs.StringVar(&c.ChatPromptSeed, "chat-prompt-seed", c.ChatPromptSeed,
+@@ -290,6 +297,24 @@ func (c *Config) AddFlags(fs *flag.FlagSet) {
+ }
+ 
+ // stringList is a repeatable string flag.
++// defaultGitHubOwner is the owner allowed when --github-allow-owner is not set.
++const defaultGitHubOwner = "triageagent-dev"
++
++// GitHubOwners returns the owners the GitHub MCP tools may read. It is never
++// empty: an empty list would lift the restriction.
++func (c Config) GitHubOwners() []string {
++	var out []string
++	for _, o := range c.GitHubAllowOwners {
++		if o = strings.TrimSpace(o); o != "" {
++			out = append(out, o)
++		}
++	}
++	if len(out) == 0 {
++		return []string{defaultGitHubOwner}
++	}
++	return out
++}
++
+ type stringList []string
+ 
+ func (l *stringList) String() string {
+diff --git a/internal/config/github_test.go b/internal/config/github_test.go
+new file mode 100644
+index 0000000..a546cad
+--- /dev/null
++++ b/internal/config/github_test.go
+@@ -0,0 +1,18 @@
++package config
++
++import (
++	"reflect"
++	"testing"
++)
++
++func TestGitHubOwners(t *testing.T) {
++	for name, tc := range map[string]struct{ in, want []string }{
++		"default":     {nil, []string{defaultGitHubOwner}},
++		"blank only":  {[]string{" "}, []string{defaultGitHubOwner}},
++		"replaces it": {[]string{"kagent-dev", " triageagent-dev "}, []string{"kagent-dev", "triageagent-dev"}},
++	} {
++		if got := (Config{GitHubAllowOwners: tc.in}).GitHubOwners(); !reflect.DeepEqual(got, tc.want) {
++			t.Errorf("%s: got %v, want %v", name, got, tc.want)
++		}
++	}
++}

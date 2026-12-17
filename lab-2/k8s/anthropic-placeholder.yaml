@@ -1,0 +1,12 @@
+# Чарт alwayson читає цей ConfigMap через envFrom, без нього под не стартує.
+# Claude не використовуємо: лідер і споти працюють на Gemini (gemini-model.yaml).
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: alwayson-anthropic
+  namespace: alwayson
+data:
+  ANTHROPIC_RULE: unset
+  ANTHROPIC_ORG: unset
+  ANTHROPIC_ACCOUNT: unset
+  ANTHROPIC_WORKSPACE: unset

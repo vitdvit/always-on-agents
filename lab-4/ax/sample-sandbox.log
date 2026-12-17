@@ -1,0 +1,50 @@
+$ ax apply -f simple-task.yaml
+task.ax.io/simple-task created
+
+$ ax resume task simple-task
+task.ax.io/simple-task resumed
+
+$ ax get tasks
+NAME          ATESPACE   STATE     ACTOR         AGE
+simple-task   default    Running   simple-task   9s
+
+$ ax ssh simple-task -- sh -c date -u > /workspace/marker; cat /workspace/marker; uname -a; cat /proc/uptime
+Thu Dec 17 02:03:03 UTC 2026
+Linux actor 4.19.0-gvisor #1 SMP Sun Jan 10 15:06:54 PST 2016 x86_64 GNU/Linux
+6.08 0.00
+
+$ ax suspend task simple-task
+task.ax.io/simple-task suspended
+
+$ ax get tasks
+NAME          ATESPACE   STATE       ACTOR         AGE
+simple-task   default    Suspended   simple-task   18s
+
+$ ax resume task simple-task
+task.ax.io/simple-task resumed
+
+$ ax ssh simple-task -- sh -c echo "після відновлення:"; cat /workspace/marker
+після відновлення:
+Thu Dec 17 02:03:03 UTC 2026
+
+$ ax describe task simple-task
+Name:         simple-task
+Atespace:     default
+UID:          fe97409a-bd53-4913-b97d-13491171b6af
+State:        Running
+Actor:        simple-task
+Actor UID:    bc30f4ab-fa6c-47ee-9b77-a0e4b82261f5
+Template:     default/ax-20fefbd79b36d492
+Attempt:      1
+Session ID:   fe97409a-bd53-4913-b97d-13491171b6af
+Image:        ghcr.io/google/ax/ax-runner@sha256:0937ebe5ad2d8db6bb25e88ded44d2d65de1b1bd8f0a9a97c6bb3787407d9947
+Commands:     [sh -c echo $ENVIRONMENT]
+
+Conditions:
+  TYPE            STATUS  REASON         MESSAGE
+  WorkspaceReady  True    SetupComplete  Workspace requires no setup
+  Ready           True    TaskRunning    Task is running and its workspace is ready
+
+NAMESPACE   NAME             DESIRED   REPLICAS   READY   SANDBOXCONFIG    RESOLVED   AGE
+default     ax-pool          3         3          3       gvisor-default   True       11m
+kagent      kagent-default   1         1          1       gvisor-default   True       9m47s

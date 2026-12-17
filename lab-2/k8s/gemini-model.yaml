@@ -1,0 +1,42 @@
+# Патч HelmRelease alwayson: Gemini замість Claude, власний образ, доступ до kagent-dev.
+# reconcile: disabled не дає Flux Kustomization "releases" повернути значення з курсу.
+metadata:
+  annotations:
+    kustomize.toolkit.fluxcd.io/reconcile: disabled
+spec:
+  values:
+    durable:
+      # замість claude-haiku-5-5: доступу до Claude немає
+      model: gemini-3.8-flash
+  postRenderers:
+  - kustomize:
+      patches:
+      - target:
+          kind: Deployment
+          name: alwayson
+        patch: |
+          # зібрано build-image.sh з alwayson-github-owner.patch, завантажено у kind
+          - op: replace
+            path: /spec/template/spec/containers/0/image
+            value: localhost/alwayson-lab:0.14.5-lab2
+          - op: add
+            path: /spec/template/spec/containers/0/args/-
+            value: --chat-model=gemini-3.8-flash
+          - op: add
+            path: /spec/template/spec/containers/0/args/-
+            value: --chat-max-turns=16
+          # образи Substrate публікує kagent-dev, а не лише triageagent-dev
+          - op: add
+            path: /spec/template/spec/containers/0/args/-
+            value: --github-allow-owner=triageagent-dev
+          - op: add
+            path: /spec/template/spec/containers/0/args/-
+            value: --github-allow-owner=kagent-dev
+          # оцінка витрат у доларах на добу для всіх моделей разом
+          - op: add
+            path: /spec/template/spec/containers/0/args/-
+            value: --daily-cost-limit=3
+          # типовий хвилинний ліміт токенів замалий для списків релізів GitHub
+          - op: add
+            path: /spec/template/spec/containers/0/args/-
+            value: --model-limit=gemini-3.8-flash=rpm:30,tpm:1000000,rpd:500

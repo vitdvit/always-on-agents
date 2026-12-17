@@ -1,0 +1,25 @@
+deployment.apps/ate-controller image updated
+Thu Dec 17 04:32:11 EET 2026
+TOOL  gh_list_releases {"owner": "kagent-dev", "repo": "substrate"}
+TOOL  gh_list_tags {"owner": "kagent-dev", "repo": "substrate"}
+TOOL  gh_get_latest_release {"owner": "kagent-dev", "repo": "substrate"}
+
+ERROR: model cap reached, resets at 2026-12-17T02:33:00Z
+Thu Dec 17 04:32:20 EET 2026
+=== виправлення агента
+deployment.apps/ate-controller image updated
+Waiting for deployment "ate-controller" rollout to finish: 1 old replicas are pending termination...
+deployment "ate-controller" successfully rolled out
+ate-controller-65df88bcd4-lfkmw            0/1     Terminating   0          53s
+ate-controller-88d8cf4b9-bdg2z             1/1     Running       0          39m
+iss-6 ate-controller warning open 2026-12-17T02:31:40Z
+iss-5 alwayson warning open 2026-12-17T02:31:11Z
+iss-1 alwayson warning open 2026-12-17T02:31:10Z
+iss-2 ate-controller warning open 2026-12-17T02:31:10Z
+iss-4 alwayson warning open 2026-12-17T02:31:08Z
+iss-3 alwayson warning open 2026-12-17T02:31:05Z
+
+{"started_at":"2026-12-17T02:30:59.976905271Z","now":"2026-12-17T02:32:20.634967998Z","note":"Daily and hourly usage is stored in x-ray memory (type=usage) and survives restarts. Minute windows reset on restart. Costs are estimates, not billed amounts.","workspace":"abox","daily_cost_estimate_usd":0.0979,"daily_cost_limit_usd":3,"models":[{"model":"gemini-3.5-flash-lite","cost_estimate_usd_today":0.0153,"windows":{"day":{"requests":12,"errors":0,"input_tokens":301603,"output_tokens":972,"thinking_tokens":0,"tokens":302575,"voice_seconds":0,"latency_ms_avg":929,"reset_at":"2026-12-18T00:00:00Z","limits":{"rpd":500,"tpd":2000000,"vpd_ms":1800000},"used":{"rpd":12,"tpd":302575,"vpd_ms":0}},"hou
+
+NAME       AGE   READY   STATUS
+alwayson   40m   True    Helm upgrade succeeded for release alwayson/alwayson.v7 with chart alwayson@0.14.5

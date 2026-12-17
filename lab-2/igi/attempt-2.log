@@ -1,0 +1,38 @@
+helmrelease.helm.toolkit.fluxcd.io/alwayson patched
+helmrelease.helm.toolkit.fluxcd.io/alwayson condition met
+deployment "alwayson" successfully rolled out
+        - --chat-model=gemini-3.5-flash-lite
+Thu Dec 17 04:15:41 EET 2026
+TOOL  k8s_resources_get {"apiVersion": "apps/v1", "kind": "Deployment", "name": "ate-controller", "namespace": "ate-system"}
+TOOL  get_events {"involved_name": "ate-controller", "involved_namespace": "ate-system"}
+TOOL  k8s_resources_list {"apiVersion": "apps/v1", "kind": "ReplicaSet", "namespace": "ate-system"}
+
+TEXT: The correct existing image version is **`v1.0.1`** (specifically `ghcr.io/kagent-dev/substrate/atecontroller:v1.0.1`).
+
+### How to Fix It
+Update the container image in the `ate-controller` Deployment from `v1.0.1a` to `v1.0.1`. You can do this via `kubectl`:
+```bash
+kubectl set image deployment/ate-controller -n ate-system ate-controller=ghcr.io/kagent-dev/substrate/atecontroller:v1.0.1
+```
+Or edit the deployment directly:
+```bash
+kubectl edit deployment ate-controller -n ate-system
+```
+
+---
+
+### Evidence
+1. **Failing Image Pull:**
+   The `ate-controller` Deployment is currently configured with image tag `v1.0.1a`, which does not exist in the registry:
+   ```json
+   "image": "ghcr.io/kagent-dev/substrate/atecontroller:v1.0.1a"
+   ```
+   Kubernetes events show `ImagePullBackOff` and `ErrImagePull` errors:
+   > `Failed to pull image "ghcr.io/kagent-dev/substrate/atecontroller:v1.0.1a": ... not found`
+
+2. **Existing Working Version:**
+   Other components in the same namespace (such as `ate-api-server`, `ate-idp-server`, and `k8s-credential-provider`) use version `v1.0.1`. Furthermore, the previous working ReplicaSet (`ate-controller-88d8cf4b9`) successfully ran:
+   ```json
+   "image": "ghcr.io/kagent-dev/substrate/atecontroller:v1.0.1"
+   ```
+Thu Dec 17 04:15:47 EET 2026

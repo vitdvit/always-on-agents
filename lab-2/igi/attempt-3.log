@@ -1,0 +1,26 @@
+Thu Dec 17 04:16:03 EET 2026
+TOOL  gh_list_releases {"owner": "kagent-dev", "repo": "substrate"}
+TOOL  gh_search_repositories {"query": "substrate"}
+TOOL  gh_list_releases {"owner": "agent-substrate", "repo": "substrate"}
+TOOL  gh_search_repositories {"query": "org:triageagent-dev"}
+TOOL  k8s_resources_get {"apiVersion": "apps/v1", "kind": "Deployment", "name": "ate-controller", "namespace": "ate-system"}
+TOOL  k8s_pods_list_in_namespace {"namespace": "ate-system"}
+TOOL  k8s_pods_get {"name": "ate-controller-88d8cf4b9-bdg2z", "namespace": "ate-system"}
+
+TEXT: The GitHub owner `kagent-dev` is not permitted by the GitHub MCP server configuration (which is restricted to `triageagent-dev`). However, inspecting the cluster state and running pods reveals clear evidence regarding the image versions:
+
+1. **Does `v1.0.1a` exist?** 
+   - No. The current deployment attempt using image tag `v1.0.1a` results in an `ErrImagePull` error because the tag does not exist in the registry (`ghcr.io/kagent-dev/substrate/atecontroller:v1.0.1a`).
+
+2. **What is the correct image / latest stable version?**
+   - The previously running, healthy pod (`ate-controller-88d8cf4b9-bdg2z`) successfully runs version **`v1.0.1`** (`ghcr.io/kagent-dev/substrate/atecontroller:v1.0.1`). 
+   - Reverting the image tag from `v1.0.1a` to `v1.0.1` will resolve the image pull failure.
+=== FIX
+deployment.apps/ate-controller image updated
+Waiting for deployment "ate-controller" rollout to finish: 1 old replicas are pending termination...
+deployment "ate-controller" successfully rolled out
+ate-controller-65df88bcd4-zd5bl            0/1     Terminating   0          3m10s
+ate-controller-88d8cf4b9-bdg2z             1/1     Running       0          23m
+iss-1 ate-controller warning open
+{"level":"info","component":"durable","temporal":"temporal.temporal.svc.cluster.local:7233","reasoningInterval":1800000,"time":"2026-12-17T02:15:09Z","message":"leader started"}
+{"level":"info","component":"analyzer","component":"decision","issue.id":"iss-1","service":"ate-controller","starting_severity":"warning","verdict":"warning","probability":0.8825968792961489,"severity":"warning","changed":false,"latency_ms":428,"model":"models
